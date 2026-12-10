@@ -136,7 +136,7 @@ docker compose pull
 docker compose up -d --force-recreate
 ```
 
-On Unraid use Check for Updates and Apply Update. On Portainer re-pull and redeploy. Use a published `sha-...` image tag or version tag from Docker Hub instead of latest to pin a known build. Restore a matching data backup when necessary; changing the image alone does not undo INI edits.
+On Unraid use Check for Updates and Apply Update. On Portainer re-pull and redeploy. Use a published version tag (e.g. `v1.1.0`) or unique `build-...` tag from Docker Hub instead of latest to pin a known build. The `sha-...` tag identifies the source commit and can be refreshed by weekly rebuilds. Restore a matching data backup when necessary; changing the image alone does not undo INI edits.
 
 ## Troubleshooting
 
@@ -149,7 +149,7 @@ On Unraid use Check for Updates and Apply Update. On Portainer re-pull and redep
 
 ## Development and support
 
-Build locally with `docker build -t tacticalops:local .`. Run `bash tests/webadmin.sh` to exercise startup using a fake engine and isolated INI fixtures; this does not replace a real game server test. CI runs startup tests, validates Compose and XML, and rebuilds the AMD64 image weekly with current Debian packages.
+Build locally with `docker build -t tacticalops:local .`. Run `bash tests/webadmin.sh` to exercise startup using a fake engine and isolated INI fixtures; this does not replace a real game server test. CI runs startup tests, validates Compose and XML, smoke-tests the actual non-root AMD64 container with a fake engine, and rebuilds the image weekly with current Debian packages. Only the tested image is pushed. Maintainers can bump VERSION to publish a new GitHub release and Docker version tag on the next main push.
 
 Report wrapper issues on [GitHub](https://github.com/sin7ek/tactical-ops-aot-34-docker/issues). For game-specific support, see the [Tactical Ops Archive](https://tactical-ops.eu/) and its community.
 
