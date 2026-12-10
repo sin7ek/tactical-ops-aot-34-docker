@@ -27,8 +27,9 @@ RUN dpkg --add-architecture i386 \
 COPY start.sh /start.sh
 COPY webadmin-theme.py /opt/webadmin-theme.py
 COPY webadmin-config.py /opt/webadmin-config.py
+COPY server-supervisor.py /opt/server-supervisor.py
 
-RUN chmod +x /start.sh && python3 /opt/webadmin-theme.py --help >/dev/null && python3 /opt/webadmin-config.py --help >/dev/null
+RUN python3 -m py_compile /opt/server-supervisor.py && chmod +x /start.sh && python3 /opt/webadmin-theme.py --help >/dev/null && python3 /opt/webadmin-config.py --help >/dev/null
 
 EXPOSE 7777/udp 7778/udp 7779/udp 6665/udp 5080/tcp 5081/tcp
 
