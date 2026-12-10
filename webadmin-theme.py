@@ -82,6 +82,15 @@ header { background: linear-gradient(110deg, #182638, #203b59, #182638) !importa
 #to-brand .to-mark { border-color: #8299b0; color: #e1e5eb; background: #10151d; }
 '''
 POLISH_CSS = '''
+article .inl-mid { vertical-align: top; margin: 12px 5px 0 0; }
+article .inl-mid:has(select[multiple]) { width: min(38%, 320px); }
+article .inl-mid select[multiple] { display: block; width: 100% !important; height: 260px; }
+article .inl-mid:has(input[name=AddMap]) { padding-top: 24px; text-align: center; }
+article input[name=AddMap], article input[name=DelMap], article input[name=AddAllMap], article input[name=DelAllMap] { min-width: 46px; }
+menu select[name=GameType] { width: 100% !important; }
+menu input[name=GameTypeSet] { margin-left: 4px; }
+@media (max-width: 520px) { article .inl-mid:has(select[multiple]) { width: 100%; } }
+
 menu #inner a { display: block; padding: 2px 0; }
 menu #inner a:focus-visible { background: var(--raised); }
 menu input[name=Restart] { background: #38272e; border-color: #78414b; color: #f0c5ca; }
