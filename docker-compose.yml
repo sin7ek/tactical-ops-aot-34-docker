@@ -10,6 +10,7 @@ services:
       # Change before starting. Use $$ for a literal dollar in Compose.
       WEBADMIN_PASSWORD: "change-me"
       WEBADMIN_PORT: "5080"
+      ENABLE_NEXGEN_WEBADMIN: "false" # optional LAN-only editor
       WEBADMIN_BACKEND: "ut99" # tactical-ops is experimental
       WEBADMIN_THEME: "classic" # classic, tactical-ops, military or dark
       # Optional: match the owner of your server files.
@@ -23,3 +24,4 @@ services:
       - "7777-7779:7777-7779/udp"
       - "6665:6665/udp"
       - "5080:5080/tcp"
+      # - "5081:5081/tcp" # publish only on trusted LAN when editor enabled
