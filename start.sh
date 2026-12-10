@@ -171,7 +171,9 @@ case "$WEBADMIN_THEME" in
   classic|tactical-ops|dark) ;;
   *) echo "ERROR: Unknown WEBADMIN_THEME: $WEBADMIN_THEME"; exit 1 ;;
 esac
-python3 /opt/webadmin-theme.py --root /server "$WEBADMIN_THEME"
+if [ "$WEBADMIN_THEME" != classic ] || [ -f /server/.webadmin-theme/manifest.json ]; then
+  python3 /opt/webadmin-theme.py --root /server "$WEBADMIN_THEME"
+fi
 
 cd "${SYSTEM_DIR}"
 
