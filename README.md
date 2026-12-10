@@ -163,3 +163,7 @@ Report wrapper issues on [GitHub](https://github.com/sin7ek/tactical-ops-aot-34-
 ## License and credits
 
 MIT applies only to this Docker wrapper, scripts and documentation. No Tactical Ops or Unreal Tournament game files are bundled. Users are responsible for complying with applicable game licenses and download terms. Thanks to the Tactical Ops community and ich777's UT99 Docker project for inspiration.
+
+### Experimental native WebAdmin backend
+
+Set `WEBADMIN_BACKEND: "tactical-ops"` to select `s_SWAT.TOServerAdmin` instead of the default `ut99` backend. Credentials are configured in both INIs for compatibility. Native engine behavior and templates require real-server testing. To roll back, set `WEBADMIN_BACKEND: "ut99"` and recreate the container. No server pack upgrade is performed. Keep WebAdmin on a trusted LAN.
