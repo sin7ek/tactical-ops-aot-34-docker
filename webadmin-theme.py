@@ -151,6 +151,11 @@ def transform(name, data, theme):
         for old, new in labels.items():
             result = result.replace(b'>'+old+b'</a>', b'>'+new+b'</a>')
         result = result.replace(b'\xc2\xbb&nbsp;', b'').replace(b'\xbb&nbsp;', b'')
+        if name == 'defaults_menu.uhtm' and os.environ.get('ENABLE_NEXGEN_WEBADMIN') == 'true':
+            anchor = b'<!-- #include file="inc/menu_footer.inc" -->'
+            if anchor in result:
+                link = b'<span><a id="nexgen-config" target="_blank" rel="noopener">Nexgen Configuration</a></span><script>document.getElementById("nexgen-config").href="http://"+location.hostname+":5081/nexgen";</script>\n'
+                result = result.replace(anchor, link+anchor, 1)
     if TOKENS.findall(data) != TOKENS.findall(result):
         raise ValueError('Unreal template variables changed: '+name)
     return result
