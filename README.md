@@ -102,7 +102,7 @@ All environment values are strings in Compose. Defaults below apply if omitted.
 | SERVER_ZIP_URL | [Default pack](https://tactical-ops.eu/info-server-guide-download.php) | First-run download only |
 | EXTRA_PARAMS | empty | Additional URL parameters appended to game type, e.g. ?mutator=... |
 | ENABLE_WEBADMIN | false | true enables WebAdmin; false disables it |
-| WEBADMIN_THEME | classic | classic, tactical-ops (olive), or dark (slate) |
+| WEBADMIN_THEME | classic | classic, tactical-ops (blue/silver/red), military (olive), or dark (slate) |
 | WEBADMIN_PORT | 5080 | Internal WebAdmin TCP port |
 | WEBADMIN_USER | admin | WebAdmin username |
 | WEBADMIN_PASSWORD | admin | Choose a strong unique password before enabling |
@@ -130,7 +130,7 @@ Tactical Ops requires a compatibility workaround: the container configures WebAd
 
 ### Optional WebAdmin themes
 
-Set `WEBADMIN_THEME: "tactical-ops"` (olive and sand) or `"dark"` (slate), then recreate the container. The theme manager runs before the engine starts and preserves template variables and existing form actions. Original files are saved in the persistent /server/.webadmin-theme directory. Select `classic` and recreate with the theme-capable image to restore the originals before downgrading. Keep a backup of your server data. Custom edits to managed templates cause a protective startup error rather than being overwritten. SemiWebAdmin is not themed.
+Set `WEBADMIN_THEME: "tactical-ops"` (blue, silver and red), `"military"` (olive and sand) or `"dark"` (slate), then recreate the container. The theme manager runs before the engine starts and preserves template variables and existing form actions. Original files are saved in the persistent /server/.webadmin-theme directory. Select `classic` and recreate with the theme-capable image to restore the originals before downgrading. Keep a backup of your server data. Custom edits to managed templates cause a warning rather than being overwritten; the game server still starts. SemiWebAdmin is not themed.
 
 Preview image: `sin7ek/tactical-ops-aot-34-docker:theme-preview`. This is a test build, not the stable release.
 
