@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Container version="2">
+  <Name>Tactical-Ops-AoT-34</Name>
+  <Repository>sin7ek/tactical-ops-aot-34-docker:latest</Repository>
+  <Registry>https://hub.docker.com/r/sin7ek/tactical-ops-aot-34-docker</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/sin7ek/tactical-ops-aot-34-docker/issues</Support>
+  <Project>https://github.com/sin7ek/tactical-ops-aot-34-docker</Project>
+  <Overview>Dedicated Tactical Ops: Assault on Terror 3.4 server with v469d, TOST, Nexgen and ACE. Game files download on first start. Change the WebAdmin password before starting; do not expose WebAdmin to the Internet.</Overview>
+  <Category>GameServers:</Category>
+  <WebUI>http://[IP]:[PORT:5080]/ServerAdmin/</WebUI>
+  <Icon>https://cdn2.steamgriddb.com/logo_thumb/7e2f21ec8c69203309c420fdf06d4012.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/sin7ek/tactical-ops-aot-34-docker/main/templates/tactical-ops.xml</TemplateURL>
+  <Config Name="Server files" Target="/server" Default="/mnt/user/appdata/tacticalops34/server" Mode="rw" Description="Persistent game files and configuration. Use your existing path when migrating." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/tacticalops34/server</Config>
+  <Config Name="Game port" Target="7777" Default="7777" Mode="udp" Description="Game UDP port" Type="Port" Display="always" Required="true" Mask="false">7777</Config>
+  <Config Name="Query port" Target="7778" Default="7778" Mode="udp" Description="Query UDP port" Type="Port" Display="always" Required="true" Mask="false">7778</Config>
+  <Config Name="Additional UDP port" Target="7779" Default="7779" Mode="udp" Description="Additional query/uplink port" Type="Port" Display="always" Required="true" Mask="false">7779</Config>
+  <Config Name="ACE port" Target="6665" Default="6665" Mode="udp" Description="ACE UDP port" Type="Port" Display="always" Required="true" Mask="false">6665</Config>
+  <Config Name="WebAdmin port" Target="5080" Default="5080" Mode="tcp" Description="Host port for WebAdmin (container port 5080)" Type="Port" Display="always" Required="true" Mask="false">5080</Config>
+  <Config Name="Enable WebAdmin" Target="ENABLE_WEBADMIN" Default="true|false" Mode="" Description="Enable or disable WebAdmin" Type="Variable" Display="always" Required="true" Mask="false">true</Config>
+  <Config Name="WebAdmin username" Target="WEBADMIN_USER" Default="admin" Mode="" Description="WebAdmin login name" Type="Variable" Display="always" Required="true" Mask="false">admin</Config>
+  <Config Name="WebAdmin password" Target="WEBADMIN_PASSWORD" Default="" Mode="" Description="Choose a strong unique password before starting" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="Starting map" Target="MAP" Default="TO-Blister" Mode="" Description="Starting map without file extension" Type="Variable" Display="always" Required="true" Mask="false">TO-Blister</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Runtime user ID; changes ownership of mounted server files" Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Runtime group ID" Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="Permissions mask for new files" Type="Variable" Display="advanced" Required="true" Mask="false">002</Config>
+</Container>
