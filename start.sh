@@ -165,6 +165,14 @@ else
   echo "WebAdmin disabled."
 fi
 
+# Apply the selected presentation-only theme before the engine starts.
+WEBADMIN_THEME="${WEBADMIN_THEME:-classic}"
+case "$WEBADMIN_THEME" in
+  classic|tactical-ops|dark) ;;
+  *) echo "ERROR: Unknown WEBADMIN_THEME: $WEBADMIN_THEME"; exit 1 ;;
+esac
+python3 /opt/webadmin-theme.py --root /server "$WEBADMIN_THEME"
+
 cd "${SYSTEM_DIR}"
 
 chmod +x ./ucc-bin || true
