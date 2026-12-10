@@ -6,6 +6,8 @@ RUN dpkg --add-architecture i386 \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
       bash \
+      util-linux \
+      passwd \
       ca-certificates \
       curl \
       unzip \
@@ -24,6 +26,8 @@ RUN dpkg --add-architecture i386 \
 COPY start.sh /start.sh
 
 RUN chmod +x /start.sh
+
+EXPOSE 7777/udp 7778/udp 7779/udp 6665/udp 5080/tcp
 
 WORKDIR /server
 

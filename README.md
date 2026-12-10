@@ -1,111 +1,20 @@
-# Tactical Ops: Assault on Terror 3.4 Docker
+# Tactical Ops: Assault on Terror 3.4 — Dedicated Server Docker
 
-Docker wrapper for a **Tactical Ops: Assault on Terror 3.4** dedicated server.
+[![Docker Hub build](https://github.com/sin7ek/tactical-ops-aot-34-docker/actions/workflows/dockerhub.yml/badge.svg)](https://github.com/sin7ek/tactical-ops-aot-34-docker/actions/workflows/dockerhub.yml) [Docker Hub](https://hub.docker.com/r/sin7ek/tactical-ops-aot-34-docker) · [Report an issue](https://github.com/sin7ek/tactical-ops-aot-34-docker/issues)
 
-This project provides a small Docker container that installs the required Linux runtime dependencies and starts a TO:AoT 3.4 dedicated server.
+Host your own classic Tactical Ops 3.4 multiplayer server without manually installing Linux game dependencies. Designed for **Docker Compose, Portainer and Unraid** on x86-64 (AMD64) hosts.
 
-The Tactical Ops server files are **not included in this repository or Docker image**.  
-On first start, the container can download the TO3.4 server package into the mounted `/server` volume.
+The default server pack includes Unreal Engine v469d, TOST 4.2.4.0, Nexgen 1.13 and ACE 1.2e. The game files are downloaded from the Tactical Ops Archive on first start, not distributed in this image.
 
-## Game files
+## Quick start — Docker Compose
 
-The game files are downloadable here: [TO:AoT Fixed Pack](https://tactical-ops.eu/to-aot-fixed-pack.php) from [tactical-ops.eu](https://www.tactical-ops.eu).
+Install [Docker Engine and Compose](https://docs.docker.com/engine/install/) first. On a Linux Docker host:
 
-Please also refer to their guides for client setup and game-specific configuration.
-
-## Features
-
-- Tactical Ops: Assault on Terror 3.4 dedicated server
-- Designed for Docker Compose and Portainer
-- Works well on Unraid
-- Persistent server files via `/server`
-- Automatic first-run server package download
-- Configurable map, game type, INI file and startup parameters
-- Optional WebAdmin auto-configuration
-
-## Disclaimer
-
-This repository only contains a Docker wrapper, startup script and documentation.
-
-It does **not** contain Tactical Ops, Unreal Tournament, Epic Games, Infogrames, Atari, or any copyrighted game files.
-
-Users are responsible for ensuring they are allowed to download and run the Tactical Ops server files in their jurisdiction and environment.
-
-The MIT license applies only to the Docker wrapper, scripts and documentation in this repository. It does not apply to Tactical Ops or any third-party game files.
-
-## Directory layout
-
-The container expects the Tactical Ops server files to be available in `/server`.
-
-After the first successful start, your mounted server directory should look similar to this:
-
-```text
-server/
-├── Logs/
-├── Maps/
-├── Music/
-├── Sounds/
-├── System/
-│   ├── ucc-bin
-│   ├── TacticalOps-Server.ini
-│   └── ...
-├── Textures/
-├── Web/
-└── Readme.txt
-```
-
-## Ports
-
-| Port | Protocol | Purpose |
-|---:|---|---|
-| `7777` | UDP | Game port |
-| `7778` | UDP | Query port |
-| `7779` | UDP | Master server uplink / additional query |
-| `6665` | UDP | ACE anti-cheat communication |
-| `5080` | TCP | WebAdmin interface, if enabled |
-
-For bridge networking, publish these ports in Docker Compose.
-
-For `br0`, `macvlan`, `ipvlan`, or other custom LAN IP setups, port publishing is usually not required because the container has its own IP address.
-
-## WebAdmin
-
-WebAdmin can be enabled automatically with environment variables:
-
-```yaml
-environment:
-  ENABLE_WEBADMIN: "true"
-  WEBADMIN_PORT: "5080"
-  WEBADMIN_USER: "admin"
-  WEBADMIN_PASSWORD: "change-me"
-```
-
-Then open:
-
-```text
-http://SERVER-IP:5080/ServerAdmin/
-```
-
-For bridge networking, publish TCP port `5080`:
-
-```yaml
-ports:
-  - "5080:5080/tcp"
-```
-
-The WebAdmin configuration is written to the server INI on container start when `ENABLE_WEBADMIN` is set to `true`.
-
-Change the default credentials before exposing WebAdmin to your LAN or the internet.
-
-## Docker Compose
-
-The image is available on Docker Hub:
-
-```text
-sin7ek/tactical-ops-aot-34-docker:latest
-```
-
-Example:
+1. Create a directory for this project: `mkdir -p ~/tacticalops34 && cd ~/tacticalops34`.
+2. Save the example below as `docker-compose.yml` (or download [the example](docker-compose.yml)).
+3. Replace `change-me` with a unique password. Change the host storage path if necessary. On Linux you may need sudo to create the directory or run Docker. On Unraid use `/mnt/user/appdata/tacticalops34/server` instead of `/opt/tacticalops34/server`.
+4. Run `docker compose up -d` from the directory containing the file.
+5. Follow the first-run download and server startup with `docker compose logs -f` (Ctrl+C exits the log viewer, not the server).
 
 ```yaml
 services:
@@ -113,213 +22,137 @@ services:
     image: sin7ek/tactical-ops-aot-34-docker:latest
     container_name: tactical-ops-aot-34-docker
     restart: unless-stopped
-
     environment:
-      SERVER_ZIP_URL: "https://mirror.tactical-ops.eu/anticheat-server/servers/TO340Server-v469d-TOST4240-Nexgen113-ACE12e.zip"
       MAP: "TO-Blister"
-      GAME: "s_SWAT.s_SWATGame"
-      SERVER_INI: "TacticalOps-Server.ini"
-      EXTRA_PARAMS: ""
-      SYSTEM_DIR: "/server/System"
-      
-      # Optional WebAdmin variables
       ENABLE_WEBADMIN: "true"
-      WEBADMIN_PORT: "5080"
       WEBADMIN_USER: "admin"
-      WEBADMIN_PASSWORD: "change-me" # Definitely change this password before exposing WebAdmin.
-
+      # Change before starting. Use $$ for a literal dollar in Compose.
+      WEBADMIN_PASSWORD: "change-me"
+      WEBADMIN_PORT: "5080"
+      # Optional: match the owner of your server files.
+      # PUID: "1000"
+      # PGID: "1000"
+      UMASK: "022"
     volumes:
-      - ./server:/server:rw
-
+      # Absolute host path; change for your system (Unraid example below).
+      - /opt/tacticalops34/server:/server:rw
     ports:
       - "7777-7779:7777-7779/udp"
       - "6665:6665/udp"
       - "5080:5080/tcp"
-
-    # Optional Unraid labels
-    # labels:
-    #   net.unraid.docker.webui: "http://[IP]:[PORT:5080]/"
-    #   net.unraid.docker.icon: "https://cdn2.steamgriddb.com/logo_thumb/7e2f21ec8c69203309c420fdf06d4012.png"
 ```
 
-Start the server with:
+The left side of the volume mapping is the directory on your Docker host; the right side must remain `/server`. Game files, maps and settings persist here across container updates. The initial download is approximately 355 MB; allow additional disk space for extraction and custom maps.
+
+Open **http://YOUR-SERVER-IP:5080/ServerAdmin/** in your browser and log in using your chosen credentials. Replace YOUR-SERVER-IP with the Docker host's LAN IP, not the container name. Connect in Tactical Ops using the same IP and UDP game port 7777.
+
+## Portainer — no command line needed
+
+1. Open Portainer, select your Docker environment, then **Stacks → Add stack**.
+2. Name the stack `tacticalops34`; choose the Web editor.
+3. Paste the Compose example above. Set an absolute host storage path and your own password.
+4. Choose Deploy the stack. Open the container logs to monitor installation.
+5. Open WebAdmin at the host IP and port above.
+
+To update settings, edit the stack and redeploy/recreate the container. A restart alone cannot change environment variables. To update the image, select re-pull/redeploy as available in your Portainer version.
+
+## Unraid — native Docker template
+
+The [native XML template](templates/tactical-ops.xml) and [Community Apps profile](ca_profile.xml) are included. Public Apps catalog availability depends on Unraid's submission/approval process.
+
+Before catalog publication, install the template manually from an Unraid terminal:
 
 ```bash
-docker compose up -d
+mkdir -p /boot/config/plugins/dockerMan/templates-user
+curl -fL https://raw.githubusercontent.com/sin7ek/tactical-ops-aot-34-docker/main/templates/tactical-ops.xml -o /boot/config/plugins/dockerMan/templates-user/my-tactical-ops.xml
 ```
 
-View logs with:
+Open **Docker → Add Container**, select the Tactical Ops template from the dropdown, set your password and storage path, and click Apply. It defaults to bridge networking and UID 99/GID 100 (Unraid nobody/users); verify these match your host. For an existing installation select the existing /server host path, not a new empty directory. Back up files first if enabling ownership migration. Do not run two containers against the same directory.
 
-```bash
-docker logs -f tactical-ops-aot-34-docker
-```
+Once listed in Community Apps, simply search for Tactical Ops in the **Apps** tab and click Install.
 
-## Portainer
+### Unraid with a dedicated LAN IP (optional)
 
-Use the Portainer Web editor or Git repository deployment with the Docker Hub image:
+Advanced users can use the native Docker template with a custom network or Compose. Replace the Compose volume and ports blocks with the following volume and network entries, and add the top-level networks block. Leave the environment and other settings unchanged.
 
 ```yaml
-image: sin7ek/tactical-ops-aot-34-docker:latest
-```
-
-No local build path is required.
-
-When updating the stack in Portainer, enable:
-
-```text
-Re-pull image
-Force recreate
-```
-
-Do not use `build:` unless you intentionally want to build the image yourself from source.
-
-## Unraid bridge example
-
-For a normal Unraid bridge setup, use an absolute host path for the persistent server files:
-
-```yaml
-services:
-  tactical-ops-aot-34-docker:
-    image: sin7ek/tactical-ops-aot-34-docker:latest
-    container_name: tactical-ops-aot-34-docker
-    restart: unless-stopped
-
-    environment:
-      SERVER_ZIP_URL: "https://mirror.tactical-ops.eu/anticheat-server/servers/TO340Server-v469d-TOST4240-Nexgen113-ACE12e.zip"
-      MAP: "TO-Blister"
-      GAME: "s_SWAT.s_SWATGame"
-      SERVER_INI: "TacticalOps-Server.ini"
-      EXTRA_PARAMS: ""
-      SYSTEM_DIR: "/server/System"
-      
-      # Optional WebAdmin variables
-      ENABLE_WEBADMIN: "true"
-      WEBADMIN_PORT: "5080"
-      WEBADMIN_USER: "admin"
-      WEBADMIN_PASSWORD: "change-me" # Definitely change this password before exposing WebAdmin.
-
     volumes:
       - /mnt/user/appdata/tacticalops34/server:/server:rw
-
-    ports:
-      - "7777-7779:7777-7779/udp"
-      - "6665:6665/udp"
-      - "5080:5080/tcp"
-
-    labels:
-      net.unraid.docker.webui: "http://[IP]:[PORT:5080]/"
-      net.unraid.docker.icon: "https://cdn2.steamgriddb.com/logo_thumb/7e2f21ec8c69203309c420fdf06d4012.png"
-```
-
-Change the host path on the left side of the volume mapping if you want to store the server files somewhere else.
-
-## Unraid with br0 / custom LAN IP
-
-If you run this on Unraid and want the server to have its own LAN IP address, you can use a custom Docker network such as `br0`.
-
-When using `br0`, port mappings are usually not required.
-
-Example:
-
-```yaml
-services:
-  tactical-ops-aot-34-docker:
-    image: sin7ek/tactical-ops-aot-34-docker:latest
-    container_name: tactical-ops-aot-34-docker
-    restart: unless-stopped
-
-    environment:
-      SERVER_ZIP_URL: "https://mirror.tactical-ops.eu/anticheat-server/servers/TO340Server-v469d-TOST4240-Nexgen113-ACE12e.zip"
-      MAP: "TO-Blister"
-      GAME: "s_SWAT.s_SWATGame"
-      SERVER_INI: "TacticalOps-Server.ini"
-      EXTRA_PARAMS: ""
-      SYSTEM_DIR: "/server/System"
-      
-      # Optional WebAdmin variables
-      ENABLE_WEBADMIN: "true"
-      WEBADMIN_PORT: "5080"
-      WEBADMIN_USER: "admin"
-      WEBADMIN_PASSWORD: "change-me" # Definitely change this password before exposing WebAdmin.
-
-    volumes:
-      - /mnt/user/appdata/tacticalops34/server:/server:rw
-
-    labels:
-      net.unraid.docker.webui: "http://[IP]:[PORT:5080]/"
-      net.unraid.docker.icon: "https://cdn2.steamgriddb.com/logo_thumb/7e2f21ec8c69203309c420fdf06d4012.png"
-
     networks:
       br0:
-        ipv4_address: 192.168.1.100 # Change to LAN IP you want to assign to the container.
+        ipv4_address: 192.168.1.100
 
 networks:
   br0:
     external: true
 ```
 
-Change `192.168.1.100` to the LAN IP address you want to assign to the container.
+Choose an unused IP on your own subnet. Published ports are generally unnecessary with a dedicated LAN IP. Open WebAdmin at that IP. Unraid host-to-container connectivity depends on your custom network settings.
 
-## Local development / building from source
+## Configuration reference
 
-For normal use, the Docker Hub image is recommended.
+All environment values are strings in Compose. Defaults below apply if omitted.
 
-For local development, clone this repository and build the image yourself:
+| Variable | Default | Description |
+|---|---|---|
+| MAP | TO-Blister | Starting map without extension |
+| GAME | s_SWAT.s_SWATGame | Game type |
+| SERVER_INI | TacticalOps-Server.ini | Active INI filename |
+| SYSTEM_DIR | /server/System | Game System directory |
+| SERVER_ZIP_URL | [Default pack](https://tactical-ops.eu/info-server-guide-download.php) | First-run download only |
+| EXTRA_PARAMS | empty | Additional URL parameters appended to game type, e.g. ?mutator=... |
+| ENABLE_WEBADMIN | false | true enables WebAdmin; false disables it |
+| WEBADMIN_PORT | 5080 | Internal WebAdmin TCP port |
+| WEBADMIN_USER | admin | WebAdmin username |
+| WEBADMIN_PASSWORD | admin | Choose a strong unique password before enabling |
+| PUID | 0 | Optional numeric runtime user ID |
+| PGID | 0 | Optional numeric runtime group ID |
+| UMASK | 022 | File creation permissions mask |
+
+PUID/PGID default to the legacy root behavior for existing deployments. To opt in to non-root runtime, set both to your storage owner's numeric IDs (e.g. 1000/1000 on Linux or 99/100 on Unraid). The startup process needs root for ownership migration and changes ownership of mismatching files under /server; it does not recursively chmod the volume. Do not use this with shared unrelated data or read-only mounts. Changing the umask affects newly created files.
+
+### Ports
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 7777 | UDP | Game |
+| 7778 | UDP | Query |
+| 7779 | UDP | Additional query/uplink |
+| 6665 | UDP | ACE (check the configured ACEPort) |
+| 5080 | TCP | WebAdmin |
+
+For bridge mode you can change the host-side WebAdmin port (e.g. 5081:5080) without changing WEBADMIN_PORT. If changing the internal port, update the mapping accordingly. WebAdmin uses plain HTTP: **never forward its port to the public Internet**. Use trusted LAN access or a VPN. Only forward necessary game ports if hosting publicly; set an independent in-game admin password in server settings.
+
+### WebAdmin implementation
+
+Tactical Ops requires a compatibility workaround: the container configures WebAdmin credentials in both System/Default.ini and the active server INI. Changes are scoped to [UTServerAdmin.UTServerAdmin], while the active [UWeb.WebServer] and WebServer actor are configured separately. The [Engine.GameInfo] admin password is not modified. The proven ucc-bin startup command and -nohomedir are retained. The environment is authoritative for WebAdmin on each enabled startup.
+
+## Updates, backups and rollback
+
+Stop the server before backing up its entire mounted data directory, especially System INIs, Maps and custom packages. Updating the container does not update the downloaded game pack or erase your server files.
 
 ```bash
-git clone https://github.com/sin7ek/tactical-ops-aot-34-docker.git
-cd tactical-ops-aot-34-docker
-docker build -t tactical-ops-aot-34-docker:local .
+docker compose pull
+docker compose up -d --force-recreate
 ```
 
-You can then use the local image in Compose:
+On Unraid use Check for Updates and Apply Update. On Portainer re-pull and redeploy. Use a published version tag (e.g. `v1.1.0`) or unique `build-...` tag from Docker Hub instead of latest to pin a known build. The `sha-...` tag identifies the source commit and can be refreshed by weekly rebuilds. Restore a matching data backup when necessary; changing the image alone does not undo INI edits.
 
-```yaml
-services:
-  tactical-ops-aot-34-docker:
-    build: .
-    image: tactical-ops-aot-34-docker:local
-```
+## Troubleshooting
 
-After changing `start.sh` or the `Dockerfile`, rebuild the image. Restarting the container is not enough.
+- **Still logging in with admin/admin:** inspect the running container environment (do not print your password), recreate it after editing settings, and check startup logs for WebAdmin credential configuration in both INIs. Try a private browser window to avoid cached HTTP authentication.
+- **No WebAdmin connection:** verify ENABLE_WEBADMIN=true, the host/container TCP mapping, firewall and /ServerAdmin/ path. Do not publish it to the Internet.
+- **Permission denied:** confirm the mounted directory is writable and PUID/PGID match the host; review logs before changing permissions.
+- **ACE FileList download failed:** investigate the URL and DNS/TLS/network connectivity from inside the container; check ACE logs under /server/ACE/Logs and consult the [server configuration guide](https://tactical-ops.eu/info-server-setup-configuration.php). Do not disable anti-cheat as a workaround. Exact cause may differ by installation.
+- **GetRandomMap() failed for List 1:** inspect MapVoteULv2_4.ini, MapListTemp.ini and installed .unr maps. The [server pack guide](https://tactical-ops.eu/info-server-guide-download.php) explains how to log in as main admin, open !vote and use Admin → Reload Maps to regenerate the list. Back up before editing and verify the configured map list/gametype. Do not automatically replace custom map rotations.
+- **Windows mouse/DPI issues:** set high DPI scaling override to Application in TacticalOps.exe compatibility settings.
 
-## Updating
+## Development and support
 
-When using the Docker Hub image, update by pulling the latest image and recreating the container:
+Build locally with `docker build -t tacticalops:local .`. Run `bash tests/webadmin.sh` to exercise startup using a fake engine and isolated INI fixtures; this does not replace a real game server test. CI runs startup tests, validates Compose and XML, smoke-tests the actual non-root AMD64 container with a fake engine, and rebuilds the image weekly with current Debian packages. Only the tested image is pushed. Maintainers can bump VERSION to publish a new GitHub release and Docker version tag on the next main push.
 
-```bash
-docker pull sin7ek/tactical-ops-aot-34-docker:latest
-docker compose up -d
-```
+Report wrapper issues on [GitHub](https://github.com/sin7ek/tactical-ops-aot-34-docker/issues). For game-specific support, see the [Tactical Ops Archive](https://tactical-ops.eu/) and its community.
 
-In Portainer, update the stack with:
+## License and credits
 
-```text
-Re-pull image
-Force recreate
-```
-
-## Quirks
-
-### Modern Windows DPI scaling
-
-If the game window or mouse behaves strangely on modern Windows, enable DPI scaling override on the client:
-
-```text
-TacticalOps.exe → Properties → Compatibility → Change high DPI settings → Override high DPI scaling behavior → Application
-```
-
-This is a client-side setting and cannot be pushed from the server.
-
-### WebAdmin credentials
-
-Some TO/UT WebAdmin builds may read default credentials from `System/Default.ini`.
-
-For the included TO3.4 server pack, the default credentials may be:
-
-```text
-Username: admin
-Password: admin
-```
-
-When using `ENABLE_WEBADMIN=true`, this container attempts to set the configured WebAdmin username and password automatically.
+MIT applies only to this Docker wrapper, scripts and documentation. No Tactical Ops or Unreal Tournament game files are bundled. Users are responsible for complying with applicable game licenses and download terms. Thanks to the Tactical Ops community and ich777's UT99 Docker project for inspiration.

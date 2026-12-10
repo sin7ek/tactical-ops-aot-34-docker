@@ -1,6 +1,12 @@
 #!/bin/bash
 set -e
 
+PUID="${PUID:-0}"
+PGID="${PGID:-0}"
+UMASK="${UMASK:-022}"
+[[ "$PUID" =~ ^[0-9]+$ && "$PGID" =~ ^[0-9]+$ && "$UMASK" =~ ^[0-7]{3,4}$ ]] || { echo "ERROR: Invalid PUID, PGID or UMASK"; exit 1; }
+umask "$UMASK"
+
 SERVER_ZIP_URL="${SERVER_ZIP_URL:-https://mirror.tactical-ops.eu/anticheat-server/servers/TO340Server-v469d-TOST4240-Nexgen113-ACE12e.zip}"
 MAP="${MAP:-TO-Blister}"
 GAME="${GAME:-s_SWAT.s_SWATGame}"
@@ -117,6 +123,9 @@ if [ "$ENABLE_WEBADMIN" = true ]; then
   if ! [[ "$WEBADMIN_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$WEBADMIN_PORT < 1 || 10#$WEBADMIN_PORT > 65535 )); then
     echo "ERROR: Invalid WEBADMIN_PORT"; exit 1
   fi
+  if [ "$WEBADMIN_PASSWORD" = admin ] || [ "$WEBADMIN_PASSWORD" = change-me ]; then
+    echo "WARNING: Default or example WebAdmin password; change it before allowing network access."
+  fi
   for value in "$WEBADMIN_USER" "$WEBADMIN_PASSWORD"; do
     if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
       echo "ERROR: WebAdmin credentials cannot contain line breaks"; exit 1
@@ -163,4 +172,22 @@ chmod +x ./ucc-bin || true
 echo "Starting server..."
 echo "./ucc-bin server \"${MAP}?game=${GAME}${EXTRA_PARAMS}\" ini=\"${SERVER_INI}\" -nohomedir"
 
+unset WEBADMIN_USER WEBADMIN_PASSWORD
+if [ "$PUID" != 0 ] || [ "$PGID" != 0 ]; then
+  if [ "$(id -u)" != 0 ]; then
+    echo "ERROR: PUID/PGID switching requires root at startup"; exit 1
+  fi
+  # A real passwd/group entry helps older engines resolve the runtime user.
+  if ! getent group "$PGID" >/dev/null; then
+    groupadd -g "$PGID" "to-gid-$PGID"
+  fi
+  if ! getent passwd "$PUID" >/dev/null; then
+    useradd -M -u "$PUID" -g "$PGID" -d /server -s /usr/sbin/nologin "to-uid-$PUID"
+  fi
+  runtime_user=$(getent passwd "$PUID" | cut -d: -f1)
+  export HOME=/server USER="$runtime_user" LOGNAME="$runtime_user"
+  # Opt-in ownership migration; never chmod all game files.
+  find /server -xdev \( ! -uid "$PUID" -o ! -gid "$PGID" \) -exec chown -h "$PUID:$PGID" {} +
+  exec setpriv --reuid "$PUID" --regid "$PGID" --clear-groups ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
+fi
 exec ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
