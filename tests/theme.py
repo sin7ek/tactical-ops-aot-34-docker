@@ -61,15 +61,21 @@ class ContainerStartupTests(unittest.TestCase):
             p = root/'Web'/name
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(data)
-        def run(selected):
-            env = dict(os.environ, WEBADMIN_THEME=selected, ENABLE_WEBADMIN='true',
+        def run(selected, backend='ut99'):
+            env = dict(os.environ, WEBADMIN_THEME=selected, WEBADMIN_BACKEND=backend, ENABLE_WEBADMIN='true',
                        WEBADMIN_PASSWORD='test-only', PUID='0', PGID='0')
             result = subprocess.run(['/start.sh'], env=env, capture_output=True, text=True, check=True)
             self.assertIn('ENGINE_STARTED', result.stdout)
             return result.stdout
         self.assertIn('WebAdmin theme: tactical-ops', run('tactical-ops'))
         self.assertIn(b'TACTICAL OPS', (root/'Web/menu.uhtm').read_bytes())
+        self.assertIn('WebAdmin backend: s_SWAT.TOServerAdmin', run('tactical-ops', 'tactical-ops'))
+        self.assertIn('Applications[0]=s_SWAT.TOServerAdmin', (system/'TacticalOps-Server.ini').read_text())
+        for name in ('Default.ini', 'TacticalOps-Server.ini'):
+            self.assertIn('[s_SWAT.TOServerAdmin]', (system/name).read_text())
+            self.assertIn('AdminPassword=game-secret', (system/name).read_text())
         self.assertIn('WebAdmin theme: military', run('military'))
+        self.assertIn('Applications[0]=UTServerAdmin.UTServerAdmin', (system/'TacticalOps-Server.ini').read_text())
         self.assertIn('WebAdmin theme: dark', run('dark'))
         self.assertIn(b'Map Rotation', (root/'Web/defaults_menu.uhtm').read_bytes())
         self.assertIn('WebAdmin theme: classic', run('classic'))
