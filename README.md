@@ -167,3 +167,7 @@ MIT applies only to this Docker wrapper, scripts and documentation. No Tactical 
 ### Experimental native WebAdmin backend
 
 Set `WEBADMIN_BACKEND: "tactical-ops"` to select `s_SWAT.TOServerAdmin` instead of the default `ut99` backend. Credentials are configured in both INIs for compatibility. Native engine behavior and templates require real-server testing. To roll back, set `WEBADMIN_BACKEND: "ut99"` and recreate the container. No server pack upgrade is performed. Keep WebAdmin on a trusted LAN.
+
+### Experimental configuration editor
+
+Enable with `ENABLE_NEXGEN_WEBADMIN: "true"` alongside enabled WebAdmin and a non-default password. Open http://SERVER-IP:5081/nexgen (publish TCP 5081 for bridge networking). Uses the same WebAdmin credentials; HTTP is unencrypted, so restrict to a trusted LAN. The editor stages changes to existing allowlisted Nexgen and TO INI keys. Restart the **container**, not only the map, to apply them; the previous INI files are backed up. No live engine updates are promised. TOST and Nexgen may still override some gameplay values. Missing native TO rules/settings templates receive links to the companion editor, not reconstructed original forms. Existing templates are never overwritten. The original TO templates can be installed from a matching licensed game installation; remove the generated fallback files first. The sidebar link is available in modern themes. No game pack or ACE upgrade is performed.
