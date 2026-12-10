@@ -6,7 +6,7 @@ RUN dpkg --add-architecture i386 \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
       bash \
-      python3-minimal \
+      python3 \
       util-linux \
       passwd \
       ca-certificates \
@@ -27,7 +27,7 @@ RUN dpkg --add-architecture i386 \
 COPY start.sh /start.sh
 COPY webadmin-theme.py /opt/webadmin-theme.py
 
-RUN chmod +x /start.sh
+RUN chmod +x /start.sh && python3 /opt/webadmin-theme.py --help >/dev/null
 
 EXPOSE 7777/udp 7778/udp 7779/udp 6665/udp 5080/tcp
 
