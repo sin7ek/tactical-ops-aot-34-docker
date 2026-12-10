@@ -177,6 +177,15 @@ if [ "$PUID" != 0 ] || [ "$PGID" != 0 ]; then
   if [ "$(id -u)" != 0 ]; then
     echo "ERROR: PUID/PGID switching requires root at startup"; exit 1
   fi
+  # A real passwd/group entry helps older engines resolve the runtime user.
+  if ! getent group "$PGID" >/dev/null; then
+    groupadd -g "$PGID" "to-gid-$PGID"
+  fi
+  if ! getent passwd "$PUID" >/dev/null; then
+    useradd -M -u "$PUID" -g "$PGID" -d /server -s /usr/sbin/nologin "to-uid-$PUID"
+  fi
+  runtime_user=$(getent passwd "$PUID" | cut -d: -f1)
+  export HOME=/server USER="$runtime_user" LOGNAME="$runtime_user"
   # Opt-in ownership migration; never chmod all game files.
   find /server -xdev \( ! -uid "$PUID" -o ! -gid "$PGID" \) -exec chown -h "$PUID:$PGID" {} +
   exec setpriv --reuid "$PUID" --regid "$PGID" --clear-groups ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
