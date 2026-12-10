@@ -141,7 +141,14 @@ if [ "$ENABLE_WEBADMIN" = true ]; then
     fi
     sed -i '/^\[Engine\.GameEngine\][[:space:]]*$/Ia ServerActors=UWeb.WebServer' "$INI_PATH"
   fi
-  ini_set "$INI_PATH" UWeb.WebServer 'Applications[0]' UTServerAdmin.UTServerAdmin
+  WEBADMIN_BACKEND="${WEBADMIN_BACKEND:-ut99}"
+  case "$WEBADMIN_BACKEND" in
+    ut99) WEBADMIN_CLASS=UTServerAdmin.UTServerAdmin ;;
+    tactical-ops) WEBADMIN_CLASS=s_SWAT.TOServerAdmin ;;
+    *) echo "ERROR: WEBADMIN_BACKEND must be ut99 or tactical-ops"; exit 1 ;;
+  esac
+  echo "WebAdmin backend: $WEBADMIN_CLASS"
+  ini_set "$INI_PATH" UWeb.WebServer 'Applications[0]' "$WEBADMIN_CLASS"
   ini_set "$INI_PATH" UWeb.WebServer 'ApplicationPaths[0]' /ServerAdmin
   ini_set "$INI_PATH" UWeb.WebServer 'Applications[1]' UTServerAdmin.UTImageServer
   ini_set "$INI_PATH" UWeb.WebServer 'ApplicationPaths[1]' /images
@@ -156,6 +163,10 @@ if [ "$ENABLE_WEBADMIN" = true ]; then
     fi
     ini_set "$file" UTServerAdmin.UTServerAdmin AdminUsername "$WEBADMIN_USER"
     ini_set "$file" UTServerAdmin.UTServerAdmin AdminPassword "$WEBADMIN_PASSWORD"
+    if [ "$WEBADMIN_BACKEND" = tactical-ops ]; then
+      ini_set "$file" s_SWAT.TOServerAdmin AdminUsername "$WEBADMIN_USER"
+      ini_set "$file" s_SWAT.TOServerAdmin AdminPassword "$WEBADMIN_PASSWORD"
+    fi
     echo "WebAdmin credentials configured in: $file"
   done
   echo "WebAdmin configured."
