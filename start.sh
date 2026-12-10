@@ -67,65 +67,93 @@ fi
 INI_PATH="${SYSTEM_DIR}/${SERVER_INI}"
 DEFAULT_INI_PATH="${SYSTEM_DIR}/Default.ini"
 
-if [ "${ENABLE_WEBADMIN}" = "true" ]; then
-  echo "Configuring WebAdmin..."
-
-  if [ ! -f "${INI_PATH}" ]; then
-    echo "WARNING: Server INI not found: ${INI_PATH}"
-  else
-    # Enable UWeb.WebServer actor if it is commented out.
-    if grep -qE '^[[:space:]]*;[[:space:]]*ServerActors=UWeb\.WebServer' "${INI_PATH}"; then
-      sed -i -E 's/^[[:space:]]*;[[:space:]]*ServerActors=UWeb\.WebServer/ServerActors=UWeb.WebServer/' "${INI_PATH}"
-      echo "Enabled existing UWeb.WebServer actor."
-    elif grep -qE '^[[:space:]]*ServerActors=UWeb\.WebServer' "${INI_PATH}"; then
-      echo "UWeb.WebServer actor already enabled."
-    else
-      sed -i '/^\[Engine\.GameEngine\]/a ServerActors=UWeb.WebServer' "${INI_PATH}"
-      echo "Added UWeb.WebServer actor to [Engine.GameEngine]."
-    fi
-
-    # Add or update WebAdmin config section.
-    if ! grep -qE '^\[UWeb\.WebServer\]' "${INI_PATH}"; then
-      cat >> "${INI_PATH}" <<EOF
-
-[UWeb.WebServer]
-Applications[0]=UTServerAdmin.UTServerAdmin
-ApplicationPaths[0]=/ServerAdmin
-Applications[1]=UTServerAdmin.UTImageServer
-ApplicationPaths[1]=/images
-DefaultApplication=0
-bEnabled=True
-ListenPort=${WEBADMIN_PORT}
-ServerName=TO3.4 Server WebAdmin
-EOF
-      echo "Added [UWeb.WebServer] section."
-    else
-      sed -i -E "/^\[UWeb\.WebServer\]/,/^\[/ s/^bEnabled=.*/bEnabled=True/" "${INI_PATH}"
-      sed -i -E "/^\[UWeb\.WebServer\]/,/^\[/ s/^ListenPort=.*/ListenPort=${WEBADMIN_PORT}/" "${INI_PATH}"
-      echo "Updated existing [UWeb.WebServer] section."
-    fi
+# Edit only the requested section/key. Preserve unrelated settings (including
+# Engine.GameInfo credentials), repeated array keys, and non-UTF8 game data.
+ini_set() {
+  local file="$1" section="$2" key="$3" value="$4" tmp
+  tmp=$(mktemp "$file.tmp.XXXXXX")
+  if ! INI_SECTION="$section" INI_KEY="$key" INI_VALUE="$value" LC_ALL=C awk '
+    BEGIN { target=tolower(ENVIRON["INI_SECTION"]); key=tolower(ENVIRON["INI_KEY"]); value=ENVIRON["INI_VALUE"] }
+    function emit() { if (active && !written) { print ENVIRON["INI_KEY"] "=" value; written=1 } }
+    {
+      line=$0
+      sub(/\r$/, "", line)
+      if (line ~ /^[ \t]*\[[^]]+\][ \t]*$/) {
+        emit()
+        name=line; sub(/^[ \t]*\[/,"",name); sub(/\][ \t]*$/,"",name)
+        active=(tolower(name)==target)
+        if (active) found=1
+      }
+      if (active && index(line,"=")) {
+        k=substr(line,1,index(line,"=")-1)
+        gsub(/^[ \t]+|[ \t]+$/,"",k)
+        if (tolower(k)==key) {
+          if (!written) { print ENVIRON["INI_KEY"] "=" value; written=1 }
+          next
+        }
+      }
+      print line
+    }
+    END { emit(); if (!found) { print ""; print "[" ENVIRON["INI_SECTION"] "]"; print ENVIRON["INI_KEY"] "=" value } }
+  ' "$file" > "$tmp"; then
+    rm -f "$tmp"; return 1
   fi
+  chmod --reference="$file" "$tmp"
+  chown --reference="$file" "$tmp"
+  mv -f "$tmp" "$file"
+}
 
-  # Update WebAdmin credentials in Default.ini and the active server INI.
-  # Some UT/TO WebAdmin builds read from Default.ini, others from the active server INI.
-  for CREDENTIALS_INI in "${DEFAULT_INI_PATH}" "${INI_PATH}"; do
-    if [ -f "${CREDENTIALS_INI}" ]; then
-      echo "Updating WebAdmin credentials in: ${CREDENTIALS_INI}"
+case "$ENABLE_WEBADMIN" in
+  true|false) ;;
+  *) echo "ERROR: ENABLE_WEBADMIN must be true or false"; exit 1 ;;
+esac
 
-      if grep -qE '^AdminUsername=' "${CREDENTIALS_INI}"; then
-        sed -i -E "s/^AdminUsername=.*/AdminUsername=${WEBADMIN_USER}/" "${CREDENTIALS_INI}"
-      fi
+if [ ! -f "$INI_PATH" ]; then
+  echo "ERROR: Server INI not found: $INI_PATH"
+  exit 1
+fi
 
-      if grep -qE '^AdminPassword=' "${CREDENTIALS_INI}"; then
-        sed -i -E "s/^AdminPassword=.*/AdminPassword=${WEBADMIN_PASSWORD}/" "${CREDENTIALS_INI}"
-      fi
-    else
-      echo "WARNING: INI not found: ${CREDENTIALS_INI}"
+if [ "$ENABLE_WEBADMIN" = true ]; then
+  if ! [[ "$WEBADMIN_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$WEBADMIN_PORT < 1 || 10#$WEBADMIN_PORT > 65535 )); then
+    echo "ERROR: Invalid WEBADMIN_PORT"; exit 1
+  fi
+  for value in "$WEBADMIN_USER" "$WEBADMIN_PASSWORD"; do
+    if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+      echo "ERROR: WebAdmin credentials cannot contain line breaks"; exit 1
     fi
   done
+  echo "Configuring WebAdmin..."
+  # Preserve the proven Tactical Ops actor activation workaround.
+  if grep -qiE '^[[:space:]]*;[[:space:]]*ServerActors=UWeb\.WebServer[[:space:]]*$' "$INI_PATH"; then
+    sed -i -E 's/^[[:space:]]*;[[:space:]]*ServerActors=UWeb\.WebServer[[:space:]]*$/ServerActors=UWeb.WebServer/I' "$INI_PATH"
+  elif ! grep -qiE '^[[:space:]]*ServerActors=UWeb\.WebServer[[:space:]]*$' "$INI_PATH"; then
+    if ! grep -qiE '^\[Engine\.GameEngine\][[:space:]]*$' "$INI_PATH"; then
+      printf '\n[Engine.GameEngine]\n' >> "$INI_PATH"
+    fi
+    sed -i '/^\[Engine\.GameEngine\][[:space:]]*$/Ia ServerActors=UWeb.WebServer' "$INI_PATH"
+  fi
+  ini_set "$INI_PATH" UWeb.WebServer 'Applications[0]' UTServerAdmin.UTServerAdmin
+  ini_set "$INI_PATH" UWeb.WebServer 'ApplicationPaths[0]' /ServerAdmin
+  ini_set "$INI_PATH" UWeb.WebServer 'Applications[1]' UTServerAdmin.UTImageServer
+  ini_set "$INI_PATH" UWeb.WebServer 'ApplicationPaths[1]' /images
+  ini_set "$INI_PATH" UWeb.WebServer DefaultApplication 0
+  ini_set "$INI_PATH" UWeb.WebServer bEnabled True
+  ini_set "$INI_PATH" UWeb.WebServer ListenPort "$WEBADMIN_PORT"
 
+  # Default.ini is required by some TO WebAdmin builds. Keep this workaround.
+  for file in "$DEFAULT_INI_PATH" "$INI_PATH"; do
+    if [ ! -f "$file" ]; then
+      echo "ERROR: WebAdmin INI not found: $file"; exit 1
+    fi
+    ini_set "$file" UTServerAdmin.UTServerAdmin AdminUsername "$WEBADMIN_USER"
+    ini_set "$file" UTServerAdmin.UTServerAdmin AdminPassword "$WEBADMIN_PASSWORD"
+    echo "WebAdmin credentials configured in: $file"
+  done
   echo "WebAdmin configured."
-  echo "WebAdmin URL: http://SERVER-IP:${WEBADMIN_PORT}/ServerAdmin/"
+  echo "WebAdmin URL: http://SERVER-IP:$WEBADMIN_PORT/ServerAdmin/"
+else
+  ini_set "$INI_PATH" UWeb.WebServer bEnabled False
+  echo "WebAdmin disabled."
 fi
 
 cd "${SYSTEM_DIR}"
