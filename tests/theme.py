@@ -10,6 +10,9 @@ theme = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(theme)
 
 FIXTURES = {
+    'current_menu.uhtm': b'<a href="%PlayersURI%">Player List</a>',
+    'defaults_menu.uhtm': b'<a href="%MapsURI%">Map List</a>',
+    'inc/menu_footer.inc': b'<form action="%RestartURI%"></form>',
     'inc/header.inc': b'<head><title>%Title%</title></head>',
     'menu.uhtm': b'<style>header{width:100%%}</style><header><img id="logo" src="logo.gif"><img id="left"><img id="right"><a href="%Link%" target="main">Go</a></header>',
     'current.uhtm': b'<style></style><iframe name="main" src="%Page%"></iframe>',
@@ -27,7 +30,7 @@ class ThemeTests(unittest.TestCase):
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_bytes(data)
             theme.apply(root,'classic')
-            for name in ('tactical-ops','dark','dark','classic'):
+            for name in ('tactical-ops','military','dark','dark','classic'):
                 theme.apply(root,name)
                 for file, original in FIXTURES.items():
                     result = (root/'Web'/file).read_bytes()
@@ -66,7 +69,9 @@ class ContainerStartupTests(unittest.TestCase):
             return result.stdout
         self.assertIn('WebAdmin theme: tactical-ops', run('tactical-ops'))
         self.assertIn(b'TACTICAL OPS', (root/'Web/menu.uhtm').read_bytes())
+        self.assertIn('WebAdmin theme: military', run('military'))
         self.assertIn('WebAdmin theme: dark', run('dark'))
+        self.assertIn(b'Map Rotation', (root/'Web/defaults_menu.uhtm').read_bytes())
         self.assertIn('WebAdmin theme: classic', run('classic'))
         for name, data in FIXTURES.items():
             self.assertEqual((root/'Web'/name).read_bytes(), data)
