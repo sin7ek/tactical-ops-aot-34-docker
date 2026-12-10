@@ -10,6 +10,7 @@ services:
       # Change before starting. Use $$ for a literal dollar in Compose.
       WEBADMIN_PASSWORD: "change-me"
       WEBADMIN_PORT: "5080"
+      WEBADMIN_BACKEND: "ut99" # tactical-ops is experimental
       WEBADMIN_THEME: "classic" # classic, tactical-ops, military or dark
       # Optional: match the owner of your server files.
       # PUID: "1000"
