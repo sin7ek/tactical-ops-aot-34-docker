@@ -168,7 +168,7 @@ fi
 # Apply the selected presentation-only theme before the engine starts.
 WEBADMIN_THEME="${WEBADMIN_THEME:-classic}"
 case "$WEBADMIN_THEME" in
-  classic|tactical-ops|dark) ;;
+  classic|tactical-ops|military|dark) ;;
   *) echo "WARNING: Unknown WEBADMIN_THEME; using classic"; WEBADMIN_THEME=classic ;;
 esac
 if [ "$WEBADMIN_THEME" != classic ] || [ -f /server/.webadmin-theme/manifest.json ]; then
