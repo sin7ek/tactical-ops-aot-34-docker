@@ -102,6 +102,7 @@ All environment values are strings in Compose. Defaults below apply if omitted.
 | SERVER_ZIP_URL | [Default pack](https://tactical-ops.eu/info-server-guide-download.php) | First-run download only |
 | EXTRA_PARAMS | empty | Additional URL parameters appended to game type, e.g. ?mutator=... |
 | ENABLE_WEBADMIN | false | true enables WebAdmin; false disables it |
+| WEBADMIN_THEME | classic | classic, tactical-ops (olive), or dark (slate) |
 | WEBADMIN_PORT | 5080 | Internal WebAdmin TCP port |
 | WEBADMIN_USER | admin | WebAdmin username |
 | WEBADMIN_PASSWORD | admin | Choose a strong unique password before enabling |
@@ -126,6 +127,12 @@ For bridge mode you can change the host-side WebAdmin port (e.g. 5081:5080) with
 ### WebAdmin implementation
 
 Tactical Ops requires a compatibility workaround: the container configures WebAdmin credentials in both System/Default.ini and the active server INI. Changes are scoped to [UTServerAdmin.UTServerAdmin], while the active [UWeb.WebServer] and WebServer actor are configured separately. The [Engine.GameInfo] admin password is not modified. The proven ucc-bin startup command and -nohomedir are retained. The environment is authoritative for WebAdmin on each enabled startup.
+
+### Optional WebAdmin themes
+
+Set `WEBADMIN_THEME: "tactical-ops"` (olive and sand) or `"dark"` (slate), then recreate the container. The theme manager runs before the engine starts and preserves template variables and existing form actions. Original files are saved in the persistent /server/.webadmin-theme directory. Select `classic` and recreate with the theme-capable image to restore the originals before downgrading. Keep a backup of your server data. Custom edits to managed templates cause a protective startup error rather than being overwritten. SemiWebAdmin is not themed.
+
+Preview image: `sin7ek/tactical-ops-aot-34-docker:theme-preview`. This is a test build, not the stable release.
 
 ## Updates, backups and rollback
 
