@@ -201,6 +201,10 @@ fi
 
 # Apply the selected presentation-only theme before the engine starts.
 WEBADMIN_THEME="${WEBADMIN_THEME:-classic}"
+if [ "$ENABLE_NEXGEN_WEBADMIN" = true ] && [ -f "$SYSTEM_DIR/.webadmin-selected-theme" ] && [ ! -L "$SYSTEM_DIR/.webadmin-selected-theme" ]; then
+  WEBADMIN_THEME=$(cat "$SYSTEM_DIR/.webadmin-selected-theme")
+fi
+export WEBADMIN_THEME WEBADMIN_PORT WEBADMIN_USER WEBADMIN_PASSWORD
 case "$WEBADMIN_THEME" in
   classic|tactical-ops|military|dark) ;;
   *) echo "WARNING: Unknown WEBADMIN_THEME; using classic"; WEBADMIN_THEME=classic ;;
@@ -218,11 +222,12 @@ chmod +x ./ucc-bin || true
 echo "Starting server..."
 echo "./ucc-bin server \"${MAP}?game=${GAME}${EXTRA_PARAMS}\" ini=\"${SERVER_INI}\" -nohomedir"
 
-start_config_editor() {
+launch_server() {
   if [ "$ENABLE_NEXGEN_WEBADMIN" = true ]; then
-    WEBADMIN_USER="$WEBADMIN_USER" WEBADMIN_PASSWORD="$WEBADMIN_PASSWORD" "$@" python3 /opt/webadmin-config.py serve --system "$SYSTEM_DIR" --ini "$SERVER_INI" &
+    exec "$@" python3 /opt/server-supervisor.py "$SYSTEM_DIR" "$SERVER_INI" ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
   fi
   unset WEBADMIN_USER WEBADMIN_PASSWORD
+  exec "$@" ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
 }
 if [ "$PUID" != 0 ] || [ "$PGID" != 0 ]; then
   if [ "$(id -u)" != 0 ]; then
@@ -239,8 +244,6 @@ if [ "$PUID" != 0 ] || [ "$PGID" != 0 ]; then
   export HOME=/server USER="$runtime_user" LOGNAME="$runtime_user"
   # Opt-in ownership migration; never chmod all game files.
   find /server -xdev \( ! -uid "$PUID" -o ! -gid "$PGID" \) -exec chown -h "$PUID:$PGID" {} +
-  start_config_editor setpriv --reuid "$PUID" --regid "$PGID" --clear-groups
-  exec setpriv --reuid "$PUID" --regid "$PGID" --clear-groups ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
+  launch_server setpriv --reuid "$PUID" --regid "$PGID" --clear-groups
 fi
-start_config_editor
-exec ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
+launch_server
