@@ -33,6 +33,7 @@ jobs:
           bash -n start.sh
           bash tests/webadmin.sh
           python3 tests/theme.py
+          python3 tests/config.py
           python3 -c "import xml.etree.ElementTree as E; E.parse('ca_profile.xml'); E.parse('templates/tactical-ops.xml')"
           docker compose config --quiet
 
