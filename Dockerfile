@@ -6,6 +6,7 @@ RUN dpkg --add-architecture i386 \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
       bash \
+      python3-minimal \
       util-linux \
       passwd \
       ca-certificates \
@@ -24,6 +25,7 @@ RUN dpkg --add-architecture i386 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY start.sh /start.sh
+COPY webadmin-theme.py /opt/webadmin-theme.py
 
 RUN chmod +x /start.sh
 
