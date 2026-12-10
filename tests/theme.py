@@ -1,9 +1,11 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import os
+import subprocess
 import unittest
 
-spec = importlib.util.spec_from_file_location('theme', Path(__file__).resolve().parents[1]/'webadmin-theme.py')
+spec = importlib.util.spec_from_file_location('theme', Path(os.environ.get('THEME_SCRIPT', str(Path(__file__).resolve().parents[1]/'webadmin-theme.py'))))
 theme = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(theme)
 
@@ -40,6 +42,38 @@ class ThemeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 theme.apply(root,'classic')
             self.assertTrue(path.read_bytes().endswith(b'custom edit'))
+
+class ContainerStartupTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('THEME_CONTAINER_TEST') == '1', 'container-only startup checks')
+    def test_startup(self):
+        root = Path('/server')
+        system = root/'System'
+        system.mkdir(parents=True, exist_ok=True)
+        for name in ('Default.ini', 'TacticalOps-Server.ini'):
+            (system/name).write_text('[Engine.GameInfo]\nAdminPassword=game-secret\n')
+        engine = system/'ucc-bin'
+        engine.write_text('#!/bin/bash\necho ENGINE_STARTED\n')
+        engine.chmod(0o755)
+        for name, data in FIXTURES.items():
+            p = root/'Web'/name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(data)
+        def run(selected):
+            env = dict(os.environ, WEBADMIN_THEME=selected, ENABLE_WEBADMIN='true',
+                       WEBADMIN_PASSWORD='test-only', PUID='0', PGID='0')
+            result = subprocess.run(['/start.sh'], env=env, capture_output=True, text=True, check=True)
+            self.assertIn('ENGINE_STARTED', result.stdout)
+            return result.stdout
+        self.assertIn('WebAdmin theme: tactical-ops', run('tactical-ops'))
+        self.assertIn(b'TACTICAL OPS', (root/'Web/menu.uhtm').read_bytes())
+        self.assertIn('WebAdmin theme: dark', run('dark'))
+        self.assertIn('WebAdmin theme: classic', run('classic'))
+        for name, data in FIXTURES.items():
+            self.assertEqual((root/'Web'/name).read_bytes(), data)
+        path = root/'Web/menu.uhtm'
+        path.write_bytes(b'custom edit')
+        self.assertIn('WARNING: WebAdmin theme could not be applied', run('tactical-ops'))
+        self.assertEqual(path.read_bytes(), b'custom edit')
 
 if __name__ == '__main__':
     unittest.main()
