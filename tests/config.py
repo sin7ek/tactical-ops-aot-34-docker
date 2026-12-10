@@ -34,6 +34,19 @@ class ConfigTests(unittest.TestCase):
             self.assertIn(b'AdminPassword=secret',game.read_bytes())
             self.assertFalse((system/cfg.STATE).exists())
             cfg.apply(system,game.name)
+    def test_theme_and_return_url(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            system = Path(tmp)/'System'
+            system.mkdir()
+            with patch.object(cfg.subprocess,'run') as run:
+                cfg.change_theme(system,'military')
+                self.assertEqual(cfg.selected_theme(system),'military')
+                run.assert_called_once()
+                with self.assertRaises(ValueError):
+                    cfg.change_theme(system,'../../bad')
+            self.assertEqual(cfg.webadmin_url('192.168.1.61:5081','5080'),'http://192.168.1.61:5080/ServerAdmin/')
+            self.assertEqual(cfg.webadmin_url('evil@host','5080'),'')
     def test_templates(self):
         with tempfile.TemporaryDirectory() as tmp:
             web = Path(tmp)
