@@ -10,6 +10,7 @@ services:
       # Change before starting. Use $$ for a literal dollar in Compose.
       WEBADMIN_PASSWORD: "change-me"
       WEBADMIN_PORT: "5080"
+      WEBADMIN_THEME: "classic" # classic, tactical-ops or dark
       # Optional: match the owner of your server files.
       # PUID: "1000"
       # PGID: "1000"
