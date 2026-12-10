@@ -176,6 +176,29 @@ else
   echo "WebAdmin disabled."
 fi
 
+# Apply staged edits only while the engine is stopped.
+ENABLE_NEXGEN_WEBADMIN="${ENABLE_NEXGEN_WEBADMIN:-false}"
+export ENABLE_NEXGEN_WEBADMIN
+if [ "$ENABLE_WEBADMIN" != true ]; then ENABLE_NEXGEN_WEBADMIN=false; fi
+if [ "$ENABLE_NEXGEN_WEBADMIN" = true ]; then
+  if [ "$WEBADMIN_PASSWORD" = admin ] || [ "$WEBADMIN_PASSWORD" = change-me ]; then
+    echo "WARNING: Configuration editor requires a non-default password"
+    ENABLE_NEXGEN_WEBADMIN=false
+  fi
+fi
+if [ "$ENABLE_NEXGEN_WEBADMIN" = true ]; then
+  if ! python3 /opt/webadmin-config.py apply --system "$SYSTEM_DIR" --ini "$SERVER_INI"; then
+    echo "WARNING: Staged settings could not be applied; pending changes retained"
+  fi
+fi
+if [ "$ENABLE_WEBADMIN" = true ] && [ "$WEBADMIN_BACKEND" = tactical-ops ]; then
+  template_args=()
+  if [ "$ENABLE_NEXGEN_WEBADMIN" = true ]; then template_args+=(--enabled); fi
+  if ! python3 /opt/webadmin-config.py templates --system "$SYSTEM_DIR" "${template_args[@]}"; then
+    echo "WARNING: Native template recovery failed"
+  fi
+fi
+
 # Apply the selected presentation-only theme before the engine starts.
 WEBADMIN_THEME="${WEBADMIN_THEME:-classic}"
 case "$WEBADMIN_THEME" in
@@ -195,7 +218,12 @@ chmod +x ./ucc-bin || true
 echo "Starting server..."
 echo "./ucc-bin server \"${MAP}?game=${GAME}${EXTRA_PARAMS}\" ini=\"${SERVER_INI}\" -nohomedir"
 
-unset WEBADMIN_USER WEBADMIN_PASSWORD
+start_config_editor() {
+  if [ "$ENABLE_NEXGEN_WEBADMIN" = true ]; then
+    WEBADMIN_USER="$WEBADMIN_USER" WEBADMIN_PASSWORD="$WEBADMIN_PASSWORD" "$@" python3 /opt/webadmin-config.py serve --system "$SYSTEM_DIR" --ini "$SERVER_INI" &
+  fi
+  unset WEBADMIN_USER WEBADMIN_PASSWORD
+}
 if [ "$PUID" != 0 ] || [ "$PGID" != 0 ]; then
   if [ "$(id -u)" != 0 ]; then
     echo "ERROR: PUID/PGID switching requires root at startup"; exit 1
@@ -211,6 +239,8 @@ if [ "$PUID" != 0 ] || [ "$PGID" != 0 ]; then
   export HOME=/server USER="$runtime_user" LOGNAME="$runtime_user"
   # Opt-in ownership migration; never chmod all game files.
   find /server -xdev \( ! -uid "$PUID" -o ! -gid "$PGID" \) -exec chown -h "$PUID:$PGID" {} +
+  start_config_editor setpriv --reuid "$PUID" --regid "$PGID" --clear-groups
   exec setpriv --reuid "$PUID" --regid "$PGID" --clear-groups ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
 fi
+start_config_editor
 exec ./ucc-bin server "${MAP}?game=${GAME}${EXTRA_PARAMS}" ini="${SERVER_INI}" -nohomedir
