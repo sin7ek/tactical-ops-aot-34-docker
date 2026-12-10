@@ -10,9 +10,13 @@ import stat
 import tempfile
 
 FILES = ('inc/header.inc', 'menu.uhtm', 'current.uhtm', 'root.uhtm',
-         'current_console_log.uhtm', 'current_console_send.uhtm')
+         'current_console_log.uhtm', 'current_console_send.uhtm',
+         'current_menu.uhtm', 'defaults_menu.uhtm', 'inc/menu_footer.inc')
 PALETTES = {
-    'tactical-ops': dict(bg='#141814', panel='#20261f', raised='#293228', line='#434d3b',
+    'tactical-ops': dict(bg='#10151d', panel='#182638', raised='#1d3046', line='#364b61',
+                         text='#e1e5eb', muted='#a5b8ca', accent='#dce5ef',
+                         button='#274665', hover='#365b80', ink='#f2f6fa'),
+    'military': dict(bg='#141814', panel='#20261f', raised='#293228', line='#434d3b',
                          text='#e0e4d9', muted='#a5af9c', accent='#d3bd85',
                          button='#414e36', hover='#526440', ink='#f3ecd9'),
     'dark': dict(bg='#12161b', panel='#1e252d', raised='#29333d', line='#404e5c',
@@ -58,7 +62,7 @@ article iframe { background: var(--bg); border: 1px solid var(--line); border-ra
 @media (max-width: 520px) { body { margin: 5px; } article { padding: 6px 6px 30px !important; } article #inner { padding: 9px !important; } #top #area { font-size: 16px; } }
 '''
 MENU_CSS = '''
-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 96px !important; padding: 14px 20px; overflow: visible !important; border-left: 4px solid var(--accent) !important; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 76px !important; padding: 10px 20px; overflow: visible !important; border-left: 4px solid var(--accent) !important; }
 header > * { position: static !important; }
 #to-brand { min-width: 0; display: flex; align-items: center; gap: 12px; }
 #to-brand .to-mark { flex: 0 0 auto; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--accent); background: var(--raised); color: var(--accent); font: 900 italic 22px/1 system-ui, sans-serif; clip-path: polygon(0 0, 100% 0, 100% 75%, 75% 100%, 0 100%); }
@@ -70,6 +74,19 @@ header > * { position: static !important; }
 #menu > span { white-space: nowrap; }
 #menu a { display: inline-block; padding: 8px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
 @media (max-width: 620px) { header { padding: 10px !important; gap: 5px; } #to-brand strong { font-size: 21px; } #to-brand .to-mark { width: 34px; height: 34px; font-size: 16px; } #to-brand small { font-size: 8px; letter-spacing: 1px; } #menu a { padding: 5px 7px; } }
+'''
+TO_CSS = '''
+header { background: linear-gradient(110deg, #182638, #203b59, #182638) !important; border-left-color: #b92b39 !important; }
+#to-brand strong { color: #e1e5eb; font-style: normal; letter-spacing: 2px; }
+#to-brand small { color: #ef8290; }
+#to-brand .to-mark { border-color: #8299b0; color: #e1e5eb; background: #10151d; }
+'''
+POLISH_CSS = '''
+menu #inner a { display: block; padding: 2px 0; }
+menu #inner a:focus-visible { background: var(--raised); }
+menu input[name=Restart] { background: #38272e; border-color: #78414b; color: #f0c5ca; }
+article input[type=text][size="40"], article input[type=text][size="50"], article input[type=text][size="60"] { width: min(460px, 100%); }
+#credits { font-size: 11px; }
 '''
 FRAME_CSS = '''
 html, body { margin: 0; background: @bg; }
@@ -97,23 +114,34 @@ def transform(name, data, theme):
     palette = PALETTES[theme]
     result = data
     if name == 'inc/header.inc':
-        result = insert_once(data, b'</head>', b'<style>\n'+styled(CSS, palette)+b'</style>\n')
+        result = insert_once(data, b'</head>', b'<style>\n'+styled(CSS+POLISH_CSS, palette)+b'</style>\n')
     elif name == 'menu.uhtm':
         for id_ in (b'logo', b'left', b'right'):
             pattern = rb'<img\b[^>]*\bid="'+id_+rb'"[^>]*>'
             result, count = re.subn(pattern, BRAND if id_ == b'logo' else b'', result)
             if count != 1:
                 raise ValueError('unsupported menu branding')
-        result = insert_once(result, b'</style>', styled(MENU_CSS, palette))
+        result = insert_once(result, b'</style>', styled(MENU_CSS+(TO_CSS if theme == 'tactical-ops' else ''), palette))
+        result = result.replace(b'>Current</a>', b'>Live Server</a>').replace(b'>Defaults</a>', b'>Configuration</a>').replace(b'&nbsp;\xc2\xab</span>', b'</span>').replace(b'&nbsp;\xab</span>', b'</span>')
     elif name == 'current.uhtm':
         result = insert_once(data, b'</style>', styled(FRAME_CSS, palette))
     elif name == 'root.uhtm':
         result = data.replace(b' - Remote Server Admin', b' - Tactical Ops WebAdmin')
         result = result.replace(b'id="main" scrolling="No"', b'id="main" scrolling="Auto"')
+        result = result.replace(b'rows="115,*"', b'rows="95,*"')
     elif name == 'current_console_log.uhtm':
         result = data.replace(b'<!-- #include file="inc/header.inc" -->', b'<!-- #include file="inc/header.inc" -->\n<style>body { font: 12px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }</style>', 1)
     elif name == 'current_console_send.uhtm':
         result = data.replace(b'background: #135565;', b'background: var(--bg);')
+    elif name in ('current_menu.uhtm', 'defaults_menu.uhtm', 'inc/menu_footer.inc'):
+        labels = {b'Player List': b'Players', b'Server Console': b'Console',
+                  b'Map List': b'Map Rotation', b'Rules': b'Game Rules',
+                  b'Settings': b'Gameplay Settings', b'Bots': b'Bot Settings',
+                  b'Server': b'Server Settings', b'IP Bans/Accepts': b'IP Access Control',
+                  b'MD5 Ignore': b'MD5 Exceptions'}
+        for old, new in labels.items():
+            result = result.replace(b'>'+old+b'</a>', b'>'+new+b'</a>')
+        result = result.replace(b'\xc2\xbb&nbsp;', b'').replace(b'\xbb&nbsp;', b'')
     if TOKENS.findall(data) != TOKENS.findall(result):
         raise ValueError('Unreal template variables changed: '+name)
     return result
