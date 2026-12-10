@@ -2,7 +2,7 @@ name: Docker Hub
 
 on:
   push:
-    branches: [main]
+    branches: [main, webadmin-theme-v1.2]
     tags: ["v*"]
   schedule:
     - cron: '23 4 * * 1'
@@ -32,6 +32,7 @@ jobs:
         run: |
           bash -n start.sh
           bash tests/webadmin.sh
+          python3 tests/theme.py
           python3 -c "import xml.etree.ElementTree as E; E.parse('ca_profile.xml'); E.parse('templates/tactical-ops.xml')"
           docker compose config --quiet
 
@@ -58,6 +59,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=tag
             type=sha,prefix=sha-
+            type=raw,value=theme-preview,enable=${{ github.ref == 'refs/heads/webadmin-theme-v1.2' }}
             type=raw,value=build-${{ github.run_id }}-${{ github.run_attempt }}
             type=raw,value=${{ steps.release.outputs.version }},enable=${{ steps.release.outputs.version != '' }}
 
