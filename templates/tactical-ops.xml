@@ -26,5 +26,5 @@
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Runtime user ID; changes ownership of mounted server files" Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Runtime group ID" Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
   <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="Permissions mask for new files" Type="Variable" Display="advanced" Required="true" Mask="false">002</Config>
-  <Config Name="WebAdmin theme" Target="WEBADMIN_THEME" Default="classic|tactical-ops|dark" Mode="" Description="Select the original or a modern WebAdmin theme" Type="Variable" Display="always" Required="true" Mask="false">classic</Config>
+  <Config Name="WebAdmin theme" Target="WEBADMIN_THEME" Default="classic|tactical-ops|military|dark" Mode="" Description="Select the original or a modern WebAdmin theme" Type="Variable" Display="always" Required="true" Mask="false">classic</Config>
 </Container>
