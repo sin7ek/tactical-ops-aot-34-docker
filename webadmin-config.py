@@ -11,6 +11,9 @@ from pathlib import Path
 import re
 import secrets
 import stat
+import signal
+import subprocess
+import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
@@ -25,7 +28,32 @@ GAMEPLAY = {'benableballistics': 'Ballistics', 'breducesfx': 'Reduce effects',
             'ballowbehindview': 'Behind view'}
 IDENTITY = {'servername': 'Server name', 'shortname': 'Short name', 'adminname': 'Admin name',
             'adminemail': 'Admin email', 'welcomemessage': 'Welcome message'}
+THEMES = ('tactical-ops', 'military', 'dark', 'classic')
+THEME_FILE = '.webadmin-selected-theme'
 STATE = '.webadmin-pending.json'
+
+def selected_theme(system):
+    path = system/THEME_FILE
+    value = path.read_text().strip() if path.is_file() and not path.is_symlink() else os.environ.get('WEBADMIN_THEME','classic')
+    return value if value in THEMES else 'classic'
+
+def change_theme(system, value):
+    if value not in THEMES:
+        raise ValueError('Unknown theme')
+    if (system/THEME_FILE).is_symlink():
+        raise ValueError('Refusing theme symlink')
+    subprocess.run([sys.executable, '/opt/webadmin-theme.py', '--root', str(system.parent), value], check=True)
+    atomic(system/THEME_FILE,value.encode('ascii'))
+
+def webadmin_url(host, port):
+    # Reject userinfo, paths and unexpected Host header characters.
+    if not re.fullmatch(r'(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?', host):
+        return ''
+    name = host.split(']')[0]+']' if host.startswith('[') else host.split(':')[0]
+    if not re.fullmatch(r'[0-9]{1,5}', str(port)) or not 1<=int(port)<=65535:
+        return ''
+    return 'http://'+name+':'+str(port)+'/ServerAdmin/'
+
 SECTION = re.compile(r'^\s*\[([^\]]+)\]\s*$')
 KEY = re.compile(r'^([A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?)\s*=(.*)$')
 def read_ini(path):
@@ -181,6 +209,8 @@ def serve(system, ini, port, user, password):
         raise ValueError('Set a non-default WebAdmin password before enabling configuration editor')
     auth = ('Basic '+base64.b64encode((user+':'+password).encode()).decode()).encode()
     csrf = secrets.token_urlsafe(32)
+    supervisor = os.environ.get('WEBADMIN_SUPERVISOR_PID','')
+    can_restart = supervisor.isdecimal() and int(supervisor)==os.getppid()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
@@ -205,8 +235,28 @@ def serve(system, ini, port, user, password):
             self.wfile.write(raw)
         def render(self,page,message='',status=200):
             esc = html.escape
-            links = ' '.join('<a href="/'+p+'">'+t+'</a>' for p,t in PAGES.items())
-            body = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tactical Ops Configuration</title><style>body{background:#10151d;color:#e1e5eb;font:16px system-ui;max-width:850px;margin:32px auto;padding:16px}nav,form{background:#182638;padding:20px;border:1px solid #364b61;border-radius:6px}a{color:#dce5ef;margin-right:18px}h1{border-left:4px solid #b92b39;padding-left:12px}label{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin:12px 0;align-items:center}input,select,button{background:#10151d;color:#e1e5eb;border:1px solid #364b61;padding:10px;font:inherit;min-width:0}button{background:#274665;cursor:pointer}small{color:#a5b8ca}</style><h1>TACTICAL OPS / Configuration</h1><nav>'+links+'</nav><h2>'+PAGES[page]+'</h2><p>'+esc(message)+'</p>'
+            links = ' '.join('<a href="/'+p+'"'+(' aria-current="page"' if p==page else '')+'>'+t+'</a>' for p,t in PAGES.items())
+            back = webadmin_url(self.headers.get('Host',''),os.environ.get('WEBADMIN_PORT','5080'))
+            if back:
+                links = '<a href="'+esc(back,quote=True)+'">Back to WebAdmin</a> '+links
+            links += ' <a href="/appearance"'+(' aria-current="page"' if page=='appearance' else '')+'>Appearance</a>'
+            title = 'Appearance' if page=='appearance' else PAGES[page]
+            theme = selected_theme(system)
+            body = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tactical Ops Configuration</title><style>body{background:#10151d;color:#e1e5eb;font:16px system-ui;max-width:850px;margin:32px auto;padding:16px}nav,form{background:#182638;padding:20px;border:1px solid #364b61;border-radius:6px}a{color:#dce5ef;margin-right:18px}h1{border-left:4px solid #b92b39;padding-left:12px}label{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin:12px 0;align-items:center}input,select,button{background:#10151d;color:#e1e5eb;border:1px solid #364b61;padding:10px;font:inherit;min-width:0}button{background:#274665;cursor:pointer}small{color:#a5b8ca}</style><h1>TACTICAL OPS / Configuration</h1><nav>'+links+'</nav><h2>'+title+'</h2><p>'+esc(message)+'</p>'
+            palettes = {
+                'military': ('#141814','#20261f','#434d3b','#e0e4d9','#d3bd85','#414e36','#a5af9c'),
+                'dark': ('#12161b','#1e252d','#404e5c','#e3e9ee','#97b9d8','#354a5c','#a5b1bf'),
+                'classic': ('#000000','#226474','#397b8b','#ffffff','#33cc66','#226474','#cccccc'),
+            }
+            if theme in palettes:
+                for old,new in zip(('#10151d','#182638','#364b61','#e1e5eb','#dce5ef','#274665','#a5b8ca'),palettes[theme]):
+                    body = body.replace(old,new)
+            body = body.replace('</style>','nav{display:flex;flex-wrap:wrap;gap:12px}nav a{margin:0;padding:5px 8px}nav a[aria-current=page]{outline:1px solid currentColor;border-radius:4px}form+form{margin-top:16px}button{border-radius:4px} .restart{border-color:#b92b39} @media(max-width:600px){label{grid-template-columns:1fr}}</style>')
+            if page == 'appearance':
+                options = ''.join('<option value="'+t+'"'+(' selected' if t==theme else '')+'>'+t+'</option>' for t in THEMES)
+                body += '<form method="post"><input type="hidden" name="csrf" value="'+csrf+'"><label>WebAdmin theme<select name="theme">'+options+'</select></label><button>Apply theme</button></form><p>Saved in the persistent server directory. Refresh the original WebAdmin to see the change. Classic removes the modern sidebar link; this editor remains available on port 5081.</p>'
+                self.reply(status,body+self.restart_form())
+                return
             try:
                 _,_,rows = fields(system,ini,page)
                 staged = pending(system).get(page,{})
@@ -221,12 +271,16 @@ def serve(system, ini, port, user, password):
                 body += '<button>Save for next restart</button></form><p><small>'+('Pending changes exist.' if staged else 'No staged changes on this page.')+'</small></p>'
             except (OSError,ValueError) as e:
                 body += '<p>'+esc(str(e))+'</p>'
-            self.reply(status,body)
+            self.reply(status,body+self.restart_form())
+        def restart_form(self):
+            if not can_restart:
+                return ''
+            return '<form method="post" action="/restart" class="restart"><input type="hidden" name="csrf" value="'+csrf+'"><label><span>Disconnect all players and apply saved changes</span><input type="checkbox" name="confirm" value="yes" required></label><button>Restart container</button><p><small>Requires Docker restart: unless-stopped or always. Unsaved fields are not applied.</small></p></form>'
         def do_GET(self):
             if not self.authorized():
                 return
             page = self.path.strip('/') or 'nexgen'
-            if page not in PAGES:
+            if page not in PAGES and page != 'appearance':
                 self.reply(404,'Not found')
                 return
             self.render(page)
@@ -234,7 +288,7 @@ def serve(system, ini, port, user, password):
             if not self.authorized():
                 return
             page = self.path.strip('/')
-            if page not in PAGES:
+            if page not in PAGES and page not in ('appearance','restart'):
                 self.reply(404,'Not found')
                 return
             try:
@@ -244,10 +298,23 @@ def serve(system, ini, port, user, password):
                 form = parse_qs(self.rfile.read(n).decode(),keep_blank_values=True,max_num_fields=100)
                 if form.pop('csrf',[]) != [csrf] or any(len(v)!=1 for v in form.values()):
                     raise ValueError('Invalid form token')
+                if page == 'restart':
+                    if not can_restart or form != {'confirm':['yes']}:
+                        raise ValueError('Restart unavailable or not confirmed')
+                    self.reply(200,'<!doctype html><meta charset="utf-8"><h1>Restart requested</h1><p>Reconnect to WebAdmin after Docker restarts the server. All players will be disconnected.</p><p><a href="/nexgen">Return to configuration editor</a></p>')
+                    self.wfile.flush()
+                    os.kill(int(supervisor),signal.SIGUSR1)
+                    return
+                if page == 'appearance':
+                    if set(form) != {'theme'}:
+                        raise ValueError('Invalid theme selection')
+                    change_theme(system,form['theme'][0])
+                    self.render(page,'Theme saved. Refresh WebAdmin.')
+                    return
                 stage(system,ini,page,{k:v[0] for k,v in form.items()})
                 self.render(page,'Saved for next container restart.')
-            except (OSError,ValueError) as e:
-                self.render(page,str(e),400)
+            except (OSError,ValueError,subprocess.CalledProcessError) as e:
+                self.render('nexgen' if page=='restart' else page,str(e),400)
     print('LAN configuration editor listening on port '+str(port),flush=True)
     HTTPServer(('0.0.0.0',port),Handler).serve_forever()
 
